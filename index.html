@@ -417,8 +417,9 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:6px 16px 32px
 
 <footer>Buone feste</footer>
 <canvas id="confetti" aria-hidden="true"></canvas>
-<button type="button" class="music" id="music" aria-pressed="false">
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0"/></svg>
+<button type="button" class="music" id="music" aria-label="Disattiva la musica">
+  <svg id="icoOn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+  <svg id="icoOff" hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>
   <span id="musicLabel">Jingle Bells</span>
   <span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>
 </button>
@@ -590,11 +591,14 @@ const Jingle = (() => {
   function loop(){ if (!playing) return; const ms = scheduleSong(); timer = setTimeout(loop, ms + 600); }
   return {
     get on(){ return playing; },
-    start(){
+    async start(){
+      if (playing) return true;
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-      if (!master){ master = ctx.createGain(); master.gain.value = .5; master.connect(ctx.destination); }
-      ctx.resume(); master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(.5, ctx.currentTime);
-      playing = true; loop();
+      try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 300))]); } catch (e) {}
+      if (ctx.state !== "running" || playing) return playing;   // il browser blocca l'audio finché non si tocca la pagina
+      if (!master){ master = ctx.createGain(); master.connect(ctx.destination); }
+      master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(.5, ctx.currentTime);
+      playing = true; loop(); return true;
     },
     stop(){
       playing = false; clearTimeout(timer);
@@ -604,10 +608,33 @@ const Jingle = (() => {
 })();
 (function(){
   const b = $("music");
-  b.addEventListener("click", () => {
-    if (Jingle.on){ Jingle.stop(); b.classList.remove("on"); b.setAttribute("aria-pressed","false"); $("musicLabel").textContent = "Jingle Bells"; }
-    else { Jingle.start(); b.classList.add("on"); b.setAttribute("aria-pressed","true"); $("musicLabel").textContent = "Pausa"; }
+  let want = true;                                   // musica attiva di default
+  try { want = localStorage.getItem("musica") !== "off"; } catch (e) {}
+  const save = () => { try { localStorage.setItem("musica", want ? "on" : "off"); } catch (e) {} };
+  function ui(){
+    b.classList.toggle("on", Jingle.on);
+    $("icoOn").hidden = !want; $("icoOff").hidden = want;
+    b.setAttribute("aria-label", want ? "Disattiva la musica" : "Attiva la musica");
+  }
+  async function play(){ if (want) { await Jingle.start(); } ui(); }
+  window.__musicWanted = () => want;
+  window.__musicPlay = play;
+
+  // 1) prova subito; 2) se il browser blocca, parte al primo tocco sulla pagina
+  play();
+  const firstTouch = (e) => {
+    if (b.contains(e.target)) return;
+    if (want && !Jingle.on) play();
+    if (Jingle.on || !want) ["pointerdown","keydown","touchstart"].forEach(t => removeEventListener(t, firstTouch, true));
+  };
+  ["pointerdown","keydown","touchstart"].forEach(t => addEventListener(t, firstTouch, { capture: true, passive: true }));
+
+  b.addEventListener("click", async () => {
+    if (want && Jingle.on){ want = false; Jingle.stop(); }
+    else { want = true; await Jingle.start(); }
+    save(); ui();
   });
+  ui();
 })();
 
 const T = (tu, voi) => (v && v.tu ? tu : voi);
@@ -728,7 +755,7 @@ if (!v) {
         .forEach(([k, val]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = val; dl.append(dt, dd); });
       $("done").hidden = false;
       window.scrollTo({ top: 0, behavior: "smooth" });
-      if (!Jingle.on) $("music").click();
+      if (window.__musicWanted()) window.__musicPlay();
       setTimeout(() => confetti([v.colore, "#8E1B1B", "#E8C27A", "#2E6B3A", "#FFF8F0"]), 350);
     } catch (x) {
       showErr("Invio non riuscito. Controlla la connessione e riprova, oppure scrivici direttamente.");
