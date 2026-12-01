@@ -239,8 +239,8 @@ form{display:flex;flex-direction:column;gap:22px}
 .sign .msg strong{color:var(--ink)}
 .sign .holly{position:absolute;opacity:.9}
 .sign .holly.l{left:-6px;top:-4px;transform:rotate(-20deg)}
-.sign .holly.r{right:-6px;bottom:-4px;transform:rotate(160deg)}
-footer{text-align:center;font-size:12px;color:var(--muted);padding:6px 16px 32px}
+.sign .holly.r{right:-6px;top:-4px;transform:scaleX(-1) rotate(-20deg)}
+footer{text-align:center;font-size:12px;color:var(--muted);padding:6px 16px calc(100px + env(safe-area-inset-bottom))}
 
 /* ============ ENTRATA ============ */
 .reveal{opacity:0;transform:translateY(22px) scale(.985);transition:opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1)}
@@ -265,6 +265,13 @@ footer{text-align:center;font-size:12px;color:var(--muted);padding:6px 16px 32px
 .music .bars i{width:3px;height:4px;background:var(--gold);border-radius:2px}
 .music.on .bars i{animation:eq .8s ease-in-out infinite}
 .music.on .bars i:nth-child(2){animation-delay:-.3s}.music.on .bars i:nth-child(3){animation-delay:-.6s}
+@media (max-width:560px){
+  .music{width:56px;height:56px;padding:0;justify-content:center;border-radius:50%}
+  .music #musicLabel,.music .bars{display:none}
+  .music svg{width:22px;height:22px}
+  .music.on{box-shadow:0 0 0 0 rgba(232,194,122,.6), 0 10px 24px -10px rgba(0,0,0,.45);animation:pulse 2.4s ease-out infinite}
+}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(232,194,122,.55), 0 10px 24px -10px rgba(0,0,0,.45)}70%,100%{box-shadow:0 0 0 14px rgba(232,194,122,0), 0 10px 24px -10px rgba(0,0,0,.45)}}
 @keyframes eq{0%,100%{height:4px}50%{height:14px}}
 #confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
 .opt input:checked + .face{animation:pop .35s cubic-bezier(.2,.9,.3,1.4)}
